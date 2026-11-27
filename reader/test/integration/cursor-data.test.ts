@@ -77,6 +77,7 @@ describe.skipIf(skip)('cursor integration: tracking database models', () => {
     const node: GraphNode = {
       key: '1.0.0',
       title: 'probe',
+      description: '',
       mode: 'sdlc',
       state: 'in-progress',
       pulse: true,

@@ -88,11 +88,16 @@ describe('inference mode', () => {
         ],
       },
     })
-    expect(graph.nodes.map((node) => [node.key, node.state])).toEqual([
+    expect(
+      graph.nodes
+        .filter((node) => !node.key.startsWith('agent:'))
+        .map((node) => [node.key, node.state]),
+    ).toEqual([
       ['4.1.1', 'completed'],
       ['4.1.2', 'pending'],
     ])
     expect(graph.nodes.some((node) => node.key.startsWith('unit:'))).toBe(false)
+    expect(graph.nodes.some((node) => node.key === 'agent:conv-1')).toBe(true)
   })
 
   it('marks a ticket in progress when the hook edits its file', () => {
@@ -118,7 +123,115 @@ describe('inference mode', () => {
         ],
       },
     })
-    expect(graph.nodes[0].state).toBe('in-progress')
-    expect(graph.nodes[0].pulse).toBe(true)
+    const ticket = graph.nodes.find((node) => node.key === '4.1.4')
+    expect(ticket?.state).toBe('in-progress')
+    expect(ticket?.pulse).toBe(true)
+  })
+
+  it('binds a WBS-prefixed worktree to its ticket without file edits', () => {
+    const graph = buildGraph({
+      project: {
+        id: 'firedrill',
+        name: 'FireDrill',
+        root: '/Users/dessty/Dev/firedrill',
+        mode: 'inference',
+      },
+      events: [
+        {
+          at: 't1',
+          source: 'hook',
+          kind: 'action',
+          ticketId: null,
+          sessionId: 'main-agent',
+          worktree:
+            '/Users/dessty/Dev/firedrill/.worktrees/1.1.1-monorepo-fake-stream',
+          branch: 'chore/1.1.1',
+          detail: 'git status',
+          files: [],
+          error: null,
+        },
+      ],
+      ticketsByRoot: {
+        '/Users/dessty/Dev/firedrill': [
+          '### Set up monorepo\n- WBS: 1.1.1\n- After: none\n- Files: package.json\n### Build chat\n- WBS: 1.1.2\n- After: 1.1.1\n',
+        ],
+        '/Users/dessty/Dev/firedrill/.worktrees/1.1.1-monorepo-fake-stream': [
+          '### Set up monorepo\n- WBS: 1.1.1\n- After: none\n- Files: package.json\n### Build chat\n- WBS: 1.1.2\n- After: 1.1.1\n',
+        ],
+      },
+    })
+    const ticket = graph.nodes.find((node) => node.key === '1.1.1')
+    expect(ticket?.state).toBe('in-progress')
+    expect(ticket?.pulse).toBe(true)
+    expect(ticket?.sessionId).toBe('main-agent')
+  })
+
+  it('keeps a lane per live session when subagents share a ticket worktree', () => {
+    const worktree =
+      '/Users/dessty/Dev/firedrill/.worktrees/1.1.1-monorepo-fake-stream'
+    const graph = buildGraph({
+      project: {
+        id: 'firedrill',
+        name: 'FireDrill',
+        root: '/Users/dessty/Dev/firedrill',
+        mode: 'inference',
+      },
+      events: [
+        {
+          at: 't1',
+          source: 'hook',
+          kind: 'action',
+          ticketId: null,
+          sessionId: 'main-agent',
+          worktree,
+          branch: null,
+          detail: 'spawn',
+          files: [],
+          error: null,
+        },
+        {
+          at: 't2',
+          source: 'hook',
+          kind: 'action',
+          ticketId: null,
+          sessionId: 'sub-a',
+          worktree,
+          branch: null,
+          detail: 'grep',
+          files: [],
+          error: null,
+        },
+        {
+          at: 't3',
+          source: 'hook',
+          kind: 'action',
+          ticketId: null,
+          sessionId: 'sub-b',
+          worktree,
+          branch: null,
+          detail: 'shell',
+          files: [],
+          error: null,
+        },
+      ],
+      ticketsByRoot: {
+        '/Users/dessty/Dev/firedrill': [
+          '### Set up monorepo\n- WBS: 1.1.1\n- After: none\n- Files: package.json\n',
+        ],
+        [worktree]: [
+          '### Set up monorepo\n- WBS: 1.1.1\n- After: none\n- Files: package.json\n',
+        ],
+      },
+    })
+    const sessions = new Set(
+      graph.nodes.map((node) => node.sessionId).filter(Boolean),
+    )
+    expect(sessions).toEqual(new Set(['main-agent', 'sub-a', 'sub-b']))
+    expect(graph.nodes.filter((node) => node.key.startsWith('agent:'))).toHaveLength(
+      2,
+    )
+    expect(graph.nodes.find((node) => node.key === '1.1.1')?.state).toBe(
+      'in-progress',
+    )
   })
 })

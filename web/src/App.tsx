@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Graph, GraphNode, ProjectConfig } from '@reader/types'
 import { Catalog } from './Catalog'
-import { ActivityBar, StatusBar, TabBar, TitleBar } from './Chrome'
+import { ActivityBar, StatusBar, TabBar, TitleBar, type ActivityView } from './Chrome'
 import { DiveIn } from './DiveIn'
 import { Graph as GraphView } from './Graph'
 import { checkReaderHealth, HEALTH_MS, type ReaderHealth } from './health'
@@ -9,6 +9,7 @@ import { pollEvery, READER } from './poll'
 import { useRoute } from './route'
 import { scenarios } from './mocks/scenarios'
 import { Sidebar } from './Sidebar'
+import { TicketList } from './TicketList'
 import { emptyGraph } from '@reader/types'
 
 export function Page({
@@ -26,24 +27,35 @@ export function Page({
 }) {
   const [hidePending, setHidePending] = useState(true)
   const [open, setOpen] = useState<GraphNode | null>(null)
+  const [view, setView] = useState<ActivityView>('graph')
   return (
     <div className="ide">
       <TitleBar title={graph.projectName} route="graph" reader={readerHealth} />
       <div className="workbench">
-        <ActivityBar />
+        <ActivityBar view={view} onView={setView} />
         <aside className="sidebar" aria-label="Sidebar">
           <Sidebar graph={graph} projects={projects} current={current} onProject={onProject} />
         </aside>
         <div className="editor">
-          <TabBar label="Graph" />
+          <TabBar label={view === 'graph' ? 'Graph' : 'Tickets'} />
           <div className="editor-body">
-            <GraphView
-              graph={graph}
-              hidePending={hidePending}
-              onTogglePending={setHidePending}
-              onOpen={setOpen}
-              selectedKey={open?.key}
-            />
+            {view === 'graph' ? (
+              <GraphView
+                graph={graph}
+                hidePending={hidePending}
+                onTogglePending={setHidePending}
+                onOpen={setOpen}
+                selectedKey={open?.key}
+              />
+            ) : (
+              <TicketList
+                graph={graph}
+                hidePending={hidePending}
+                onTogglePending={setHidePending}
+                onOpen={setOpen}
+                selectedKey={open?.key}
+              />
+            )}
           </div>
         </div>
         <DiveIn node={open} onClose={() => setOpen(null)} />

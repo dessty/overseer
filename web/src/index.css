@@ -175,6 +175,80 @@ select {
   background: var(--text);
 }
 
+.ticket-list {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.ticket-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+
+.ticket-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 10px minmax(64px, auto) 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ticket-row:hover {
+  background: var(--raised);
+}
+
+.ticket-row[aria-pressed='true'] {
+  background: var(--raised);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.ticket-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.ticket-key {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.ticket-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticket-state {
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ticket-row[data-state='in-progress'] .ticket-state {
+  color: #e0a100;
+}
+
+.ticket-row[data-state='completed'] .ticket-state {
+  color: #2f9e62;
+}
+
+.ticket-row[data-state='failed'] .ticket-state {
+  color: #c4544a;
+}
+
 .sidebar {
   width: 260px;
   flex: none;
@@ -749,6 +823,12 @@ select {
 .panel-title {
   color: var(--text);
   font-weight: 600;
+}
+
+.panel-description {
+  margin: 0 0 12px;
+  color: var(--muted);
+  line-height: 1.45;
 }
 
 .tag {

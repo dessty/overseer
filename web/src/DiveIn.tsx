@@ -21,6 +21,9 @@ export function DiveIn({
       </div>
       <div className="panel-body">
         <p className="panel-title">{node.title}</p>
+        <p className="panel-description">
+          Description: {publicText(node.description || null)}
+        </p>
         {node.quiet && <p className="tag">quiet</p>}
         <p>Files: {fieldText(node.files)}</p>
         <p>Decisions: {fieldText(node.decisions)}</p>

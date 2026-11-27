@@ -5,6 +5,7 @@ export function makeNode(
 ): GraphNode {
   const node: GraphNode = {
     title: patch.title ?? patch.key,
+    description: '',
     mode: 'sdlc',
     pulse: false,
     quiet: false,
@@ -61,6 +62,7 @@ const work = makeNode({
   key: '1.9.1',
   state: 'in-progress',
   title: 'Add the web page',
+  description: 'Build the page shell and wire the graph.',
   execution: 'edited App.tsx',
   workDone: 'file web/src/App.tsx',
   files: ['web/src/App.tsx'],

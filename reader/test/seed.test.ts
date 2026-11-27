@@ -55,4 +55,29 @@ describe('seed tickets', () => {
     ])
     expect(seed.nodes[0].files).toEqual(['a.ts', 'b.ts'])
   })
+
+  it('reads Goal as the node description', () => {
+    const seed = seedTickets(`
+### Draft the empty state
+- WBS: 4.1.6
+- After: none
+- Goal: write the copy and layout shown when the list has no items.
+- Files: src/empty-state.ts
+`)
+    expect(seed.nodes[0].description).toBe(
+      'write the copy and layout shown when the list has no items.',
+    )
+  })
+
+  it('falls back to Agent does when Goal is missing', () => {
+    const seed = seedTickets(`
+### One
+- WBS: 1.9.1
+- After: none
+- Agent does: scaffold the reader and the Vite page.
+`)
+    expect(seed.nodes[0].description).toBe(
+      'scaffold the reader and the Vite page.',
+    )
+  })
 })

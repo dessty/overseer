@@ -11,6 +11,7 @@ function node(sessionId: string | null): GraphNode {
   return {
     key: '1.9.1',
     title: 'One',
+    description: '',
     mode: 'sdlc',
     state: 'in-progress',
     pulse: true,

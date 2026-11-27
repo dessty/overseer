@@ -17,6 +17,8 @@ export type ProjectConfig = {
 export type GraphNode = {
   key: string
   title: string
+  /** Goal or Agent does from the ticket. Empty string means not found. */
+  description: string
   mode: Mode
   state: NodeState
   pulse: boolean

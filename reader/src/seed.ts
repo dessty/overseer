@@ -2,7 +2,10 @@ import type { GraphEdge, GraphNode } from './types.js'
 
 export type Seed = {
   nodes: Array<
-    Pick<GraphNode, 'key' | 'title' | 'state' | 'files' | 'openQuestions'>
+    Pick<
+      GraphNode,
+      'key' | 'title' | 'description' | 'state' | 'files' | 'openQuestions'
+    >
   >
   edges: Array<Pick<GraphEdge, 'from' | 'to'>>
 }
@@ -10,6 +13,8 @@ export type Seed = {
 const TICKET = /^###\s+(.+)$/m
 const WBS = /^-\s+WBS:\s+(\S+)\s*$/m
 const AFTER = /^-\s+After:\s*(.*)\s*$/m
+const GOAL = /^-\s+Goal:\s+(.+)$/m
+const AGENT_DOES = /^-\s+Agent does:\s+(.+)$/m
 
 export function seedTicketFiles(parts: string[]): Seed {
   const combined = parts.join('\n\n')
@@ -33,11 +38,16 @@ export function seedTicketFiles(parts: string[]): Seed {
       .filter((line) => line.endsWith('?'))
       .map((line) => line.replace(/^- /, ''))
     const answered = block.split('\n').some((line) => /^-\s+Answer:/i.test(line.trim()))
+    const description =
+      block.match(GOAL)?.[1]?.trim() ||
+      block.match(AGENT_DOES)?.[1]?.trim() ||
+      ''
     order.push(key)
     after.set(key, (block.match(AFTER)?.[1] ?? '').trim())
     parsed.push({
       key,
       title,
+      description,
       state: new RegExp(`- \\[[xX]\\] ${escapeRegExp(key)}\\b`).test(combined)
         ? 'completed'
         : 'pending',

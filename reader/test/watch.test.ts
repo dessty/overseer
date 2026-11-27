@@ -8,6 +8,7 @@ function node(patch: Partial<GraphNode> = {}): GraphNode {
   return {
     key: '1.9.1',
     title: 'One',
+    description: '',
     mode: 'sdlc',
     state: 'pending',
     pulse: false,

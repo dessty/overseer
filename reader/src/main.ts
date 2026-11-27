@@ -7,6 +7,7 @@ import { parseEvents } from './events.js'
 import { readTokenRows } from './tokens.js'
 import { cursorPaths } from './cursor.js'
 import { projectsOrLive } from './live.js'
+import { filterEventsForProject, inferenceRoots } from './scope.js'
 import type { ProjectConfig } from './types.js'
 
 export function overseerHome() {
@@ -40,6 +41,7 @@ const app = createApp({
     const project = projects.find((item) => item.id === projectId)
     if (!project) return buildGraph({ project: projects[0], ticketMarkdown: '' })
     const eventsText = readIf(join(home, 'events.jsonl'))
+    const allEvents = parseEvents(eventsText)
     const ticketFiles =
       project.mode === 'sdlc'
         ? [
@@ -48,14 +50,17 @@ const app = createApp({
           ].map((file) => readIf(file))
         : []
     const ticketsByRoot: Record<string, string[]> = {}
+    const scopedEvents =
+      project.mode === 'inference'
+        ? filterEventsForProject(allEvents, project.root)
+        : allEvents
     if (project.mode === 'inference') {
-      const roots = [
-        ...new Set(
-          parseEvents(eventsText)
-            .map((event) => event.worktree)
-            .filter((root): root is string => Boolean(root)),
-        ),
-      ]
+      const roots = inferenceRoots(
+        project.root,
+        scopedEvents
+          .map((event) => event.worktree)
+          .filter((root): root is string => Boolean(root)),
+      )
       for (const root of roots) {
         ticketsByRoot[root] = [
           readIf(join(root, '.work', 'tickets.md')),
@@ -67,7 +72,7 @@ const app = createApp({
       project,
       ticketFiles,
       ticketsByRoot,
-      eventsText,
+      events: scopedEvents,
       tokenRows: readTokenRows(cursorPaths().trackingDb),
       hooksInstalled,
     })

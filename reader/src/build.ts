@@ -1,6 +1,12 @@
 import { applyEvents, parseEvents } from './events.js'
 import { applyGit, emptyGit, type GitSnapshot } from './git.js'
-import { inferSessions, sessionsFromEvents, type InferenceSession } from './infer.js'
+import {
+  inferAgentSessions,
+  inferSessions,
+  sessionsFromEvents,
+  ticketKeyFromWorktree,
+  type InferenceSession,
+} from './infer.js'
 import { seedTicketFiles } from './seed.js'
 import { attachTokens, type TokenRow } from './tokens.js'
 import { applyWatch, type TranscriptSnap } from './watch.js'
@@ -43,6 +49,9 @@ function applyFileProgress(nodes: GraphNode[], events: HookEvent[]) {
       if (node.state === 'completed') continue
       const hit = event.files.some((file) => node.files.some((named) => sameFile(file, named)))
       if (!hit) continue
+      if (event.sessionId) node.sessionId = event.sessionId
+      if (event.worktree) node.worktree = event.worktree
+      if (event.branch) node.branch = event.branch
       if (event.kind === 'error') {
         node.state = 'failed'
         node.pulse = false
@@ -58,12 +67,48 @@ function applyFileProgress(nodes: GraphNode[], events: HookEvent[]) {
   return next
 }
 
+/** Bind hook activity to a ticket when ticketId is set or the worktree folder starts with the WBS id. */
+function bindWorktreeTickets(nodes: GraphNode[], events: HookEvent[]) {
+  const next = nodes.map((node) => ({ ...node, files: [...node.files] }))
+  const byKey = new Map(next.map((node) => [node.key, node]))
+  for (const event of events) {
+    const key =
+      event.ticketId ??
+      (event.worktree ? ticketKeyFromWorktree(event.worktree) : null)
+    if (!key) continue
+    const node = byKey.get(key)
+    if (!node || node.state === 'completed') continue
+    if (event.sessionId) node.sessionId = event.sessionId
+    if (event.worktree) node.worktree = event.worktree
+    if (event.branch) node.branch = event.branch
+    if (event.kind === 'error') {
+      node.state = 'failed'
+      node.pulse = false
+      node.quiet = false
+      if (event.error || event.detail) {
+        node.execution = event.error ?? event.detail
+      }
+      continue
+    }
+    if (event.kind === 'complete') {
+      node.pulse = false
+      continue
+    }
+    node.state = 'in-progress'
+    node.pulse = true
+    node.quiet = false
+    if (event.detail) node.execution = event.detail
+  }
+  return next
+}
+
 function blankNode(
   seed: ReturnType<typeof seedTicketFiles>['nodes'][number],
 ): GraphNode {
   return {
     key: seed.key,
     title: seed.title,
+    description: seed.description,
     mode: 'sdlc',
     state: seed.state,
     pulse: false,
@@ -138,12 +183,33 @@ export function buildGraph(input: BuildInput): Graph {
     }
     if (covered.size > 0) {
       const seeded = seedTicketFiles(parts)
-      const ticketNodes = applyFileProgress(
-        seeded.nodes.map(blankNode),
-        events.filter((event) => event.worktree && covered.has(event.worktree)),
+      const coveredEvents = events.filter(
+        (event) => event.worktree && covered.has(event.worktree),
       )
-      const extra = inferSessions(sessions.filter((item) => !covered.has(item.worktree)))
-      const loose = events.filter((event) => !event.worktree || !covered.has(event.worktree))
+      let ticketNodes = applyFileProgress(
+        seeded.nodes.map(blankNode),
+        coveredEvents,
+      )
+      ticketNodes = bindWorktreeTickets(ticketNodes, events)
+      const boundSessions = new Set(
+        ticketNodes
+          .map((node) => node.sessionId)
+          .filter((id): id is string => Boolean(id)),
+      )
+      const agentSessions = sessions.filter(
+        (item) => item.sessionId && !boundSessions.has(item.sessionId),
+      )
+      const uncoveredSessions = sessions.filter(
+        (item) => !covered.has(item.worktree) && !item.sessionId,
+      )
+      const extra = [
+        ...inferAgentSessions(agentSessions),
+        ...inferSessions(uncoveredSessions),
+      ]
+      const loose = events.filter((event) => {
+        if (event.sessionId && !boundSessions.has(event.sessionId)) return true
+        return !event.worktree || !covered.has(event.worktree)
+      })
       const applied = applyEvents(extra, loose)
       graph.nodes = attachTokens(
         [...ticketNodes, ...applied.nodes],

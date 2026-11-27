@@ -40,15 +40,39 @@ export function TitleBar({
   )
 }
 
-export function ActivityBar({ active = true }: { active?: boolean }) {
+export type ActivityView = 'graph' | 'list'
+
+export function ActivityBar({
+  view = 'graph',
+  onView,
+  active = true,
+}: {
+  view?: ActivityView
+  onView?: (view: ActivityView) => void
+  /** @deprecated Prefer `view`. Kept for Catalog specimens. */
+  active?: boolean
+}) {
+  const graphActive = active && view === 'graph'
+  const listActive = active && view === 'list'
   return (
     <nav className="activity" aria-label="Activity bar">
       <button
         type="button"
-        className={active ? 'activity-button is-active' : 'activity-button'}
+        className={graphActive ? 'activity-button is-active' : 'activity-button'}
         aria-label="Graph view"
+        aria-pressed={graphActive}
+        onClick={() => onView?.('graph')}
       >
         <GraphIcon />
+      </button>
+      <button
+        type="button"
+        className={listActive ? 'activity-button is-active' : 'activity-button'}
+        aria-label="List view"
+        aria-pressed={listActive}
+        onClick={() => onView?.('list')}
+      >
+        <ListIcon />
       </button>
     </nav>
   )
@@ -81,6 +105,17 @@ function GraphIcon() {
       <circle cx="16" cy="6" r="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
       <circle cx="16" cy="16" r="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
       <path d="M7 10.2 14 7.2M7 11.8 14 14.8" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  )
+}
+
+function ListIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+      <path d="M7 6h11M7 11h11M7 16h11" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="4" cy="6" r="1.2" fill="currentColor" />
+      <circle cx="4" cy="11" r="1.2" fill="currentColor" />
+      <circle cx="4" cy="16" r="1.2" fill="currentColor" />
     </svg>
   )
 }
