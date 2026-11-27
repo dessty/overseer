@@ -43,6 +43,12 @@ describe('reload', () => {
             json: async () => ({ projects: [project], current: project.id }),
           })
         }
+        if (String(url).includes('/health')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ ok: true, hooks: true }),
+          })
+        }
         graphCalls += 1
         const graph = graphCalls === 1 ? scenarios.pending : scenarios.working
         return Promise.resolve({ ok: true, json: async () => graph })

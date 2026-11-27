@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { Graph, GraphNode, ProjectConfig } from '@reader/types'
+import { Catalog } from './Catalog'
+import { ActivityBar, StatusBar, TabBar, TitleBar } from './Chrome'
 import { DiveIn } from './DiveIn'
 import { Graph as GraphView } from './Graph'
-import { Overview } from './Overview'
+import { checkReaderHealth, HEALTH_MS, type ReaderHealth } from './health'
 import { pollEvery, READER } from './poll'
+import { useRoute } from './route'
 import { scenarios } from './mocks/scenarios'
-import { Switcher } from './Switcher'
+import { Sidebar } from './Sidebar'
 import { emptyGraph } from '@reader/types'
 
 export function Page({
@@ -13,29 +16,46 @@ export function Page({
   projects,
   current,
   onProject,
+  readerHealth = 'checking',
 }: {
   graph: Graph
   projects: ProjectConfig[]
   current: string
   onProject: (projectId: string) => void
+  readerHealth?: ReaderHealth
 }) {
   const [hidePending, setHidePending] = useState(true)
   const [open, setOpen] = useState<GraphNode | null>(null)
   return (
-    <div className="page">
-      <div className="main">
-        <Overview graph={graph} />
-        <Switcher projects={projects} current={current} onChange={onProject} />
-        <GraphView
-          graph={graph}
-          hidePending={hidePending}
-          onTogglePending={setHidePending}
-          onOpen={setOpen}
-        />
+    <div className="ide">
+      <TitleBar title={graph.projectName} route="graph" reader={readerHealth} />
+      <div className="workbench">
+        <ActivityBar />
+        <aside className="sidebar" aria-label="Sidebar">
+          <Sidebar graph={graph} projects={projects} current={current} onProject={onProject} />
+        </aside>
+        <div className="editor">
+          <TabBar label="Graph" />
+          <div className="editor-body">
+            <GraphView
+              graph={graph}
+              hidePending={hidePending}
+              onTogglePending={setHidePending}
+              onOpen={setOpen}
+              selectedKey={open?.key}
+            />
+          </div>
+        </div>
+        <DiveIn node={open} onClose={() => setOpen(null)} />
       </div>
-      <DiveIn node={open} onClose={() => setOpen(null)} />
+      <StatusBar mode={graph.mode} done={graph.completionCount} total={graph.completionTotal} />
     </div>
   )
+}
+
+export function Root({ preview }: { preview?: string }) {
+  const route = useRoute()
+  return route === 'components' ? <Catalog /> : <App preview={preview} />
 }
 
 export function App({
@@ -49,6 +69,22 @@ export function App({
   const [projects, setProjects] = useState<ProjectConfig[]>([])
   const [current, setCurrent] = useState('')
   const [graph, setGraph] = useState<Graph | null>(previewGraph ?? null)
+  const [readerHealth, setReaderHealth] = useState<ReaderHealth>('checking')
+
+  useEffect(() => {
+    let stop = false
+    const load = () => {
+      checkReaderHealth(reader).then((next) => {
+        if (!stop) setReaderHealth(next)
+      })
+    }
+    load()
+    const cancel = pollEvery(load, HEALTH_MS)
+    return () => {
+      stop = true
+      cancel()
+    }
+  }, [reader])
 
   useEffect(() => {
     if (previewGraph) return
@@ -100,6 +136,7 @@ export function App({
         projects={[project]}
         current={project.id}
         onProject={() => {}}
+        readerHealth={readerHealth}
       />
     )
   }
@@ -110,6 +147,7 @@ export function App({
       projects={projects}
       current={current}
       onProject={setCurrent}
+      readerHealth={readerHealth}
     />
   )
 }

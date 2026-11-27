@@ -11,20 +11,32 @@ export function DiveIn({
   if (!node) return null
   return (
     <aside className="panel" aria-label="Node summary">
-      <h2>{node.key}</h2>
-      <p>{node.title}</p>
-      {node.quiet && <p>quiet</p>}
-      <p>Files: {fieldText(node.files)}</p>
-      <p>Decisions: {fieldText(node.decisions)}</p>
-      <p>Open questions: {fieldText(node.openQuestions)}</p>
-      <p>Worktree: {publicText(node.worktree)}</p>
-      <p>Branch: {publicText(node.branch)}</p>
-      {node.unmerged && <p>unmerged</p>}
-      {onClose && (
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-      )}
+      <div className="panel-bar">
+        <h2>{node.key}</h2>
+        {onClose && (
+          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+            <CloseIcon />
+          </button>
+        )}
+      </div>
+      <div className="panel-body">
+        <p className="panel-title">{node.title}</p>
+        {node.quiet && <p className="tag">quiet</p>}
+        <p>Files: {fieldText(node.files)}</p>
+        <p>Decisions: {fieldText(node.decisions)}</p>
+        <p>Open questions: {fieldText(node.openQuestions)}</p>
+        <p>Worktree: {publicText(node.worktree)}</p>
+        <p>Branch: {publicText(node.branch)}</p>
+        {node.unmerged && <p className="tag">unmerged</p>}
+      </div>
     </aside>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
   )
 }

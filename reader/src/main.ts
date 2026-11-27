@@ -5,6 +5,7 @@ import { createApp } from './server.js'
 import { buildGraph } from './build.js'
 import { parseEvents } from './events.js'
 import { readTokenRows } from './tokens.js'
+import { cursorPaths } from './cursor.js'
 import { projectsOrLive } from './live.js'
 import type { ProjectConfig } from './types.js'
 
@@ -67,9 +68,7 @@ const app = createApp({
       ticketFiles,
       ticketsByRoot,
       eventsText,
-      tokenRows: readTokenRows(
-        join(homedir(), '.cursor', 'ai-tracking', 'ai-code-tracking.db'),
-      ),
+      tokenRows: readTokenRows(cursorPaths().trackingDb),
       hooksInstalled,
     })
     writeFileSync(join(home, 'graph.json'), JSON.stringify(graph))

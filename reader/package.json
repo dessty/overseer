@@ -4,6 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "build": "npm run typecheck && npm test && npm run test:integration",
     "start": "tsx src/main.ts"
   },
   "devDependencies": {

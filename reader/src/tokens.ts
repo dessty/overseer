@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import type { GraphNode } from './types.js'
 
+export const TRACKING_COLUMNS = ['conversationId', 'model']
+
 export type TokenRow = {
   conversationId: string
   model: string | null
@@ -15,7 +17,7 @@ export function readTokenRows(dbPath: string): TokenRow[] {
       .prepare(`PRAGMA table_info(ai_code_hashes)`)
       .all() as { name: string }[]
     const names = new Set(columns.map((column) => column.name))
-    if (!names.has('conversationId') || !names.has('model')) return []
+    if (TRACKING_COLUMNS.some((column) => !names.has(column))) return []
     const rows = db
       .prepare(
         `SELECT conversationId, model FROM ai_code_hashes WHERE model IS NOT NULL`,

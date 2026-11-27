@@ -2,215 +2,315 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import {
   Background,
   ReactFlow,
-  type Edge,
-  type EdgeProps,
   type Node,
   type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { Graph, GraphNode } from '@reader/types'
-import { COLUMN, OCTAGON, STATE_COLOR, publicText } from './view'
+import { Hexagon, NodeTooltip } from './Hexagon'
+import { lanesOf, type Lane } from './lanes'
+import {
+  COLUMN,
+  EDGE_ACTIVE,
+  EDGE_MUTED,
+  LANE_H,
+  LANE_TRACK,
+  NODE_H,
+  NODE_W,
+  NODE_Y,
+  ZOOM_MAX,
+  ZOOM_MIN,
+  ZOOM_STEP,
+  clampZoom,
+  spineSegments,
+  zoomLabel,
+} from './view'
 
 type Actions = {
   onOpen: (node: GraphNode) => void
-  onHover: (node: GraphNode | null) => void
+  onHover: (node: GraphNode | null, anchor?: DOMRect) => void
 }
 
 const ActionsContext = createContext<Actions | null>(null)
 
-function Octagon({ data }: NodeProps<Node<{ node: GraphNode; x: number }>>) {
+function FlowHexagon({
+  data,
+}: NodeProps<Node<{ node: GraphNode; x: number; y: number; selected: boolean }>>) {
   const actions = useContext(ActionsContext)
-  const node = data.node
   return (
-    <button
-      type="button"
-      className="octagon"
-      data-node={node.key}
-      data-state={node.state}
-      data-pulse={node.pulse ? 'true' : 'false'}
-      data-x={data.x}
-      data-y={0}
-      style={{
-        background: STATE_COLOR[node.state],
-        clipPath: OCTAGON,
-        pointerEvents: 'all',
-      }}
-      onMouseDown={(event) => event.stopPropagation()}
-      onMouseEnter={() => actions?.onHover(node)}
-      onMouseLeave={() => actions?.onHover(null)}
-      onClick={(event) => {
-        event.stopPropagation()
-        actions?.onOpen(node)
-      }}
-    >
-      {node.key}
-    </button>
+    <Hexagon
+      node={data.node}
+      x={data.x}
+      y={data.y}
+      selected={data.selected}
+      onOpen={actions?.onOpen}
+      onHover={actions?.onHover}
+    />
   )
 }
 
-function SpineEdge(_props: EdgeProps<Edge<{ active: boolean }>>) {
-  return null
-}
-
-const nodeTypes = { octagon: Octagon }
-const edgeTypes = { spine: SpineEdge }
+const nodeTypes = { hexagon: FlowHexagon }
 const fitView = false
+const noEdges: never[] = []
+
+export function GraphToolbar({
+  hidePending,
+  onTogglePending,
+  zoom,
+  onZoom,
+}: {
+  hidePending: boolean
+  onTogglePending?: (hide: boolean) => void
+  zoom: number
+  onZoom?: (zoom: number) => void
+}) {
+  return (
+    <div className="toolbar">
+      <label>
+        <input
+          type="checkbox"
+          checked={hidePending}
+          onChange={(event) => onTogglePending?.(event.target.checked)}
+        />{' '}
+        Hide pending
+      </label>
+      <span className="toolbar-fill" />
+      <div className="zoom" role="group" aria-label="Zoom">
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Zoom out"
+          disabled={zoom <= ZOOM_MIN}
+          onClick={() => onZoom?.(clampZoom(zoom - ZOOM_STEP))}
+        >
+          −
+        </button>
+        <button
+          type="button"
+          className="zoom-value"
+          aria-label="Reset zoom"
+          title="Reset zoom"
+          onClick={() => onZoom?.(1)}
+        >
+          {zoomLabel(zoom)}
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Zoom in"
+          disabled={zoom >= ZOOM_MAX}
+          onClick={() => onZoom?.(clampZoom(zoom + ZOOM_STEP))}
+        >
+          +
+        </button>
+      </div>
+    </div>
+  )
+}
 
 export function Graph({
   graph,
   hidePending = true,
   onTogglePending,
   onOpen,
+  selectedKey,
 }: {
   graph: Graph
   hidePending?: boolean
   onTogglePending?: (hide: boolean) => void
   onOpen?: (node: GraphNode) => void
+  selectedKey?: string
 }) {
-  const [hover, setHover] = useState<GraphNode | null>(null)
+  const [hover, setHover] = useState<{ node: GraphNode; anchor?: DOMRect } | null>(null)
+  const [zoom, setZoom] = useState(1)
   const canvasRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = canvasRef.current
     if (!el) return
     const onWheel = (event: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth) return
-      if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
-      el.scrollLeft += event.deltaY
+      if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
+      setZoom((current) => clampZoom(current * Math.exp(-event.deltaY * 0.002)))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [])
   const visible = graph.nodes.filter((node) => !hidePending || node.state !== 'pending')
+  const lanes = useMemo(() => lanesOf(visible, graph.edges), [visible, graph.edges])
   const activeKey = visible.find((node) => node.state === 'in-progress')?.key ?? ''
   useEffect(() => {
     const el = canvasRef.current
     if (!el || !activeKey) return
-    const index = visible.findIndex((node) => node.key === activeKey)
+    const lane = lanes.find((item) => item.nodes.some((node) => node.key === activeKey))
+    const index = lane?.nodes.findIndex((node) => node.key === activeKey) ?? -1
     if (index < 0) return
-    const left = index * COLUMN
-    const right = left + 140
+    const left = index * COLUMN * zoom
+    const right = left + NODE_W * zoom
     const viewRight = el.scrollLeft + el.clientWidth
     if (left >= el.scrollLeft && right <= viewRight) return
     el.scrollLeft = Math.max(0, left - 48)
-  }, [activeKey, visible])
-  const shown = new Set(visible.map((node) => node.key))
-  const flowNodes = useMemo<Node[]>(
-    () =>
-      visible.map((node, index) => ({
-        id: node.key,
-        type: 'octagon',
-        position: { x: index * COLUMN, y: 40 },
-        width: 140,
-        height: 88,
-        data: { node, x: index * COLUMN },
-        draggable: false,
-        className: 'nodrag nopan',
-        style: { pointerEvents: 'all' },
-      })),
-    [visible],
-  )
-  const flowEdges = useMemo<Edge[]>(
-    () =>
-      graph.edges
-        .filter((edge) => shown.has(edge.from) && shown.has(edge.to))
-        .map((edge) => ({
-          id: `${edge.from}-${edge.to}`,
-          source: edge.from,
-          target: edge.to,
-          type: 'spine',
-          data: { active: edge.active },
-        })),
-    [graph.edges, shown],
-  )
+  }, [activeKey, lanes, zoom])
   const actions = useMemo<Actions>(
     () => ({
       onOpen: (node) => onOpen?.(node),
-      onHover: setHover,
+      onHover: (node, anchor) => setHover(node ? { node, anchor } : null),
     }),
     [onOpen],
   )
-  const width = Math.max(640, visible.length * COLUMN + 80)
+  const longest = Math.max(0, ...lanes.map((lane) => lane.nodes.length))
+  const width = Math.max(640, longest * COLUMN + 80)
+  const height = lanes.length * LANE_H
 
   return (
-    <section aria-label="Graph" data-mode={graph.mode}>
-      <div className="toolbar">
-        <label>
-          <input
-            type="checkbox"
-            checked={hidePending}
-            onChange={(event) => onTogglePending?.(event.target.checked)}
-          />{' '}
-          Hide pending
-        </label>
-      </div>
+    <section className="graph" aria-label="Graph" data-mode={graph.mode}>
+      <GraphToolbar
+        hidePending={hidePending}
+        onTogglePending={onTogglePending}
+        zoom={zoom}
+        onZoom={setZoom}
+      />
       <div
         className="canvas"
         ref={canvasRef}
         data-testid="canvas"
         data-fit={String(fitView)}
-        style={{ overflowX: 'scroll' }}
+        style={{ overflowX: 'auto', overflowY: 'auto' }}
+        onScroll={() => setHover(null)}
       >
-        <div data-testid="spine" style={{ position: 'relative', width, height: 520 }}>
-          <ActionsContext.Provider value={actions}>
-            <ReactFlow
-              nodes={flowNodes}
-              edges={flowEdges}
-              nodeTypes={nodeTypes}
-              edgeTypes={edgeTypes}
-              fitView={fitView}
-              nodesDraggable={false}
-              nodesConnectable={false}
-              elementsSelectable
-              panOnDrag={false}
-              zoomOnScroll={false}
-              zoomOnDoubleClick={false}
-              preventScrolling={false}
-              proOptions={{ hideAttribution: true }}
-              colorMode="dark"
-            >
-              <Background color="#2c3340" />
-            </ReactFlow>
-          </ActionsContext.Provider>
-          <svg
-            data-testid="edges"
+        {lanes.length === 0 && <p className="canvas-empty">No agent is working now.</p>}
+        <div
+          className="zoom-frame"
+          data-testid="zoom-frame"
+          style={{ width: width * zoom, height: height * zoom }}
+        >
+          <div
+            data-testid="spine"
             style={{
-              position: 'absolute',
-              inset: 0,
+              position: 'relative',
               width,
-              height: 520,
-              pointerEvents: 'none',
-              zIndex: 2,
+              height,
+              transform: `scale(${zoom})`,
+              transformOrigin: '0 0',
             }}
           >
-            {graph.edges
-              .filter((edge) => shown.has(edge.from) && shown.has(edge.to))
-              .map((edge) => {
-                const from = visible.findIndex((node) => node.key === edge.from)
-                const to = visible.findIndex((node) => node.key === edge.to)
-                return (
-                  <line
-                    key={`${edge.from}-${edge.to}`}
-                    data-edge={`${edge.from}-${edge.to}`}
-                    data-active={edge.active ? 'true' : 'false'}
-                    x1={from * COLUMN + 140}
-                    y1={84}
-                    x2={to * COLUMN}
-                    y2={84}
-                    stroke={edge.active ? '#d7dde8' : '#3d4556'}
-                    strokeWidth={1}
-                  />
-                )
-              })}
-          </svg>
+            <ActionsContext.Provider value={actions}>
+              {lanes.map((lane, row) => (
+                <AgentLane
+                  key={lane.id}
+                  lane={lane}
+                  row={row}
+                  width={width}
+                  selectedKey={selectedKey}
+                />
+              ))}
+            </ActionsContext.Provider>
+          </div>
         </div>
       </div>
-      {hover && (
-        <div role="tooltip">
-          <p>{publicText(hover.execution)}</p>
-          <p>{publicText(hover.workDone)}</p>
-        </div>
-      )}
+      {hover && <NodeTooltip node={hover.node} anchor={hover.anchor} />}
     </section>
+  )
+}
+
+export function LaneHeader({ lane }: { lane: Pick<Lane, 'label' | 'title' | 'detail' | 'nodes'> }) {
+  const count = lane.nodes.length
+  return (
+    <div className="lane-header">
+      <span className="lane-label" title={lane.title || undefined}>
+        {lane.label}
+      </span>
+      {lane.detail && <span className="lane-detail">{lane.detail}</span>}
+      <span className="lane-count">
+        {count} {count === 1 ? 'ticket' : 'tickets'}
+      </span>
+    </div>
+  )
+}
+
+function AgentLane({
+  lane,
+  row,
+  width,
+  selectedKey,
+}: {
+  lane: Lane
+  row: number
+  width: number
+  selectedKey?: string
+}) {
+  const flowNodes = useMemo<Node[]>(
+    () =>
+      lane.nodes.map((node, index) => ({
+        id: node.key,
+        type: 'hexagon',
+        position: { x: index * COLUMN, y: NODE_Y },
+        width: NODE_W,
+        height: NODE_H,
+        data: { node, x: index * COLUMN, y: row, selected: node.key === selectedKey },
+        draggable: false,
+        className: 'nodrag nopan',
+        style: { pointerEvents: 'all' },
+      })),
+    [lane.nodes, row, selectedKey],
+  )
+  const position = (key: string) => lane.nodes.findIndex((node) => node.key === key)
+  return (
+    <div className="lane" role="group" aria-label={lane.label} style={{ width, height: LANE_H }}>
+      <LaneHeader lane={lane} />
+      <div className="lane-track" style={{ height: LANE_TRACK }}>
+        <ReactFlow
+          nodes={flowNodes}
+          edges={noEdges}
+          nodeTypes={nodeTypes}
+          fitView={fitView}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable
+          panOnDrag={false}
+          zoomOnScroll={false}
+          zoomOnPinch={false}
+          zoomOnDoubleClick={false}
+          preventScrolling={false}
+          proOptions={{ hideAttribution: true }}
+          colorMode="dark"
+        >
+          <Background color="#3a3a3a" gap={22} size={1} />
+        </ReactFlow>
+        <svg
+          className="lane-edges"
+          width={width}
+          height={LANE_TRACK}
+          viewBox={`0 0 ${width} ${LANE_TRACK}`}
+          style={{ zIndex: 1 }}
+          aria-hidden="true"
+        >
+          {lane.edges.map((edge) => {
+            const segments = spineSegments(position(edge.from), position(edge.to))
+            if (segments.length === 0) return null
+            const y = NODE_Y + NODE_H / 2
+            const stroke = edge.active ? EDGE_ACTIVE : EDGE_MUTED
+            return (
+              <g
+                key={`${edge.from}-${edge.to}`}
+                data-edge={`${edge.from}-${edge.to}`}
+                data-active={edge.active ? 'true' : 'false'}
+              >
+                {segments.map((segment) => (
+                  <line
+                    key={`${segment.x1}-${segment.x2}`}
+                    x1={segment.x1}
+                    y1={y}
+                    x2={segment.x2}
+                    y2={y}
+                    stroke={stroke}
+                    strokeWidth={1}
+                  />
+                ))}
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+    </div>
   )
 }

@@ -10,8 +10,7 @@ export function Switcher({
   onChange: (projectId: string) => void
 }) {
   return (
-    <label>
-      Project
+    <label className="project-field">
       <select
         aria-label="Project"
         value={current}

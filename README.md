@@ -2,6 +2,14 @@
 
 Overseer is a local page for watching Cursor agents. It draws one node per planned task. You can see which task is in progress, which are done, and which are still waiting. It does not show the chat transcript.
 
+## Preview
+
+The graph groups tickets by agent. Green is done, amber is working, gray is pending, red is failed.
+
+![Overseer graph with three agent lanes](docs/preview/mixed.png)
+
+Mock that view with `http://127.0.0.1:5173/?preview=mixed`.
+
 ## Pieces
 
 The reader is a Node process on `127.0.0.1:8787`. It reads `~/.overseer/events.jsonl` and the ticket files in the workspace the hook names. `GET /health`, `GET /projects`, and `GET /graph` are the only routes.
@@ -32,5 +40,8 @@ If `~/.overseer/projects.json` is missing, the reader uses one project named Liv
 
 ```bash
 cd reader && npm test
+cd reader && npm run test:integration
 cd web && npm test
 ```
+
+`npm run build` in `reader` or `web` runs the unit tests and the Cursor integration tests. The integration tests open your local Cursor databases and files. Set `OVERSEER_SKIP_CURSOR_INTEGRATION=1` only when Cursor is not installed.
