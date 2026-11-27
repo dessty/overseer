@@ -1,0 +1,286 @@
+# Tickets
+
+### Plan: Overseer
+- Plan: .work/PLAN.md
+- Goals: The default graph shows only agents working now, and each of those nodes pulses. Opening a node shows files, decisions, and open questions, not the transcript. The overview shows node counts and `not recorded` when tokens are absent. The page works when hooks are not installed.
+- Batch 1: [ ] 1.1.1 Set up the local reader and page
+- Batch 2: [ ] 1.1.2 Seed one node per planned ticket · [ ] 1.3.2 Switch which project is on screen
+- Batch 3: [ ] 1.1.3 Show the branch and merge flags · [ ] 1.1.4 Pulse a live agent and flag quiet · [ ] 1.3.3 Show model and tokens if recorded
+- Batch 4: [ ] 1.1.5 Show only agents working now · [ ] 1.2.1 Show files, decisions, and questions · [ ] 1.3.1 Show status counts, not a percent
+- Batch 5: [ ] 1.4.1 Reload the graph every 5 seconds
+- Batch 6: [ ] 1.4.2 Log agent events without blocking · [ ] 1.5.1 Guess work units without a plan
+
+---
+
+### Set up the local reader and page
+- WBS: 1.1.1
+- Label: chore
+- Scope: graph
+- Covers: groundwork
+- Goal: a local page and a read-only reader exist, and the reader does not listen on the public network.
+- Scenarios:
+  - Should: `GET /health` on `127.0.0.1` returns 200.
+  - Should not: the reader listen on `0.0.0.0`. The reader write a file inside `async-pdf-processing`.
+- Acceptance criteria:
+  - [ ] Reader and web app install with one command each.
+  - [ ] Shared node types exist for key, state, pulse, quiet, worktree, and branch.
+  - [ ] `GET /health` and `GET /graph` exist. The graph is empty.
+  - [ ] `@xyflow/react` is the graph dependency, added in this ticket with the reason from the draft.
+- Tests: health returns 200. Bind address is loopback. A test asserts the reader has no write call aimed at the watched project.
+- Model: [Component diagram](MODEL.md#component-diagram)
+- Size: S
+- After: none
+- Files: `package.json`, `reader/src/server.ts`, `reader/src/types.ts`, `web/` scaffold
+- Agent does: scaffold the reader and the Vite React TypeScript page. Add the empty routes and the shared types.
+- I check: the process is bound to loopback only.
+- AI evals: none
+
+### Seed one node per planned ticket
+- WBS: 1.1.2
+- Label: feat
+- Scope: graph
+- Covers: R2
+- Goal: every planned ticket appears as a waiting node, including tickets no agent has touched.
+- Scenarios:
+  - Should: a fixture with `WBS: 1.9.1` and `WBS: 1.10.2` yields two nodes, both `pending`, and an edge when `After:` names `1.9.1` before `1.10.2`.
+  - Should: when `After:` is empty, the edge follows batch order.
+  - Should not: a ticket with no `WBS:` line become a node.
+- Acceptance criteria:
+  - [ ] One node per `WBS:` line in both ticket files.
+  - [ ] The node key is that id.
+  - [ ] Edges come from `After:`, or from batch order when `After:` is empty.
+- Tests: two-ticket fixture. Empty `After:`. A heading with no `WBS:` line.
+- Model: [Class diagram](MODEL.md#class-diagram), [Sequence diagram: Open one project](MODEL.md#sequence-diagram-open-one-project)
+- Size: S
+- After: 1.1.1
+- Files: `reader/src/seed.ts`
+- Agent does: parse the ticket files and return pending nodes and edges.
+- I check: `1.10.2` is present even when no transcript mentions it.
+- AI evals: none
+
+### Show the branch and merge flags
+- WBS: 1.1.3
+- Label: feat
+- Scope: graph
+- Covers: R6, R15
+- Goal: each node shows which checkout the agent used, and whether that branch is not merged back.
+- Scenarios:
+  - Should: a node mapped to worktree `/Users/dessty/.cursor/worktrees/async-pdf-processing/web` and branch `web/2.6.2-keyboard-axe` shows that path, that branch, and `unmerged` when the base branch does not contain the branch tip.
+  - Should: `diverged` is true when the branch has a commit the base lacks.
+  - Should not: the reader run `git worktree add` or create a branch.
+- Acceptance criteria:
+  - [ ] Poll uses `git worktree list --porcelain` and `git log`.
+  - [ ] A commit subject that contains the ticket id links that commit to the node.
+  - [ ] A node becomes `completed` when the ticket box is checked, or every `Files:` path is committed.
+- Tests: a fake worktree list. A branch that is not merged. A commit subject with `1.9.1`.
+- Model: [Sequence diagram: Open one project](MODEL.md#sequence-diagram-open-one-project)
+- Size: S
+- After: 1.1.2
+- Files: `reader/src/git.ts`
+- Agent does: attach path, branch, diverged, unmerged, and the completed rule from commits and checkboxes.
+- I check: no git command creates a worktree.
+- AI evals: none
+
+### Pulse a live agent and flag quiet
+- WBS: 1.1.4
+- Label: feat
+- Scope: graph
+- Covers: R1, R8, R9, R10, R14
+- Goal: a growing transcript marks the agent as working, and a crashed session can be resumed on the same node.
+- Scenarios:
+  - Should: a transcript file that grew since the last check sets node `1.9.1` to `in-progress` and `pulse` true.
+  - Should: the same file, unchanged for 2 minutes, with no new commit, stays `in-progress`, `pulse` false, `quiet` true.
+  - Should: a crash, timeout, or kill with the file still present sets `recoverable`.
+  - Should not: a new session id add a second node. A transcript that matches two worktrees change a node. Quiet mark the node `failed`.
+- Acceptance criteria:
+  - [ ] Watch `agent-transcripts/**/*.jsonl` size.
+  - [ ] Map a transcript by worktree name. Ambiguous maps stay `unassigned`.
+  - [ ] Resume keeps the node key.
+- Tests: growing file, quiet file, crash with file present, two matching worktrees, second session id.
+- Model: [Class diagram](MODEL.md#class-diagram)
+- Size: S
+- After: 1.1.2
+- Files: `reader/src/watch.ts`
+- Agent does: set pulse, quiet, recoverable, and unassigned from transcript size.
+- I check: the session id is stored and is not the key.
+- AI evals: none
+
+### Show only agents working now
+- WBS: 1.1.5
+- Label: feat
+- Scope: graph
+- Covers: R1, R2
+- Goal: the first graph shows who is working, and a drill-down shows the tickets that are waiting.
+- Scenarios:
+  - Should: with nodes `1.9.1` in progress and `1.10.2` pending, the default graph shows only `1.9.1`, and it pulses.
+  - Should: the drill-down shows both nodes and the edge between them.
+  - Should not: `1.10.2` appear on the default graph.
+- Acceptance criteria:
+  - [ ] Default view filters to `in-progress`.
+  - [ ] Drill-down shows every node and SDLC edges.
+  - [ ] The graph is drawn with `@xyflow/react`.
+- Tests: render a two-node fixture. Assert one node in the default view and two in the drill-down.
+- Model: [Component diagram](MODEL.md#component-diagram)
+- Size: M
+- After: 1.1.3, 1.1.4
+- Files: `web/src/Graph.tsx`
+- Agent does: draw the default graph and the full-graph drill-down.
+- I check: a pending node is not on the default graph.
+- AI evals: none
+
+### Show files, decisions, and questions
+- WBS: 1.2.1
+- Label: feat
+- Scope: summary
+- Covers: R3, R12
+- Goal: clicking a node explains the work in a few lines, without the transcript.
+- Scenarios:
+  - Should: clicking `1.9.1` shows its files, a decision taken from a commit subject, and an open question that has no later answer.
+  - Should: a node with none of those lines shows `not found`.
+  - Should not: the panel show a raw `role` and `message` line. A button start an agent or edit the ticket.
+- Acceptance criteria:
+  - [ ] The panel shows files, decisions, open questions, worktree, and branch.
+  - [ ] Empty fields say `not found`.
+  - [ ] No write control.
+- Tests: a node with one decision and one unanswered question. A node with none. Assert the transcript text is absent.
+- Model: [Class diagram](MODEL.md#class-diagram)
+- Size: S
+- After: 1.1.3, 1.1.4
+- Files: `web/src/DiveIn.tsx`
+- Agent does: render the curated summary on the same page.
+- I check: the raw transcript is not in the panel.
+- AI evals: none
+
+### Show status counts, not a percent
+- WBS: 1.3.1
+- Label: feat
+- Scope: status
+- Covers: R4
+- Goal: the top of the page says how the project is doing, without a fake percent on a node.
+- Scenarios:
+  - Should: 2 completed nodes out of 4 shows `2 of 4`, plus counts for pending, recoverable, and failed.
+  - Should: status is `done` only when every node is `completed`.
+  - Should not: any node show a percent such as `40%`.
+- Acceptance criteria:
+  - [ ] Overview shows status and the four counts that the default graph hides.
+  - [ ] No percent control or label.
+- Tests: a four-node fixture. Assert the count text and the absence of a percent.
+- Model: [Class diagram](MODEL.md#class-diagram)
+- Size: S
+- After: 1.1.3, 1.3.3
+- Files: `web/src/Overview.tsx`
+- Agent does: render status and counts from the graph JSON.
+- I check: the count is nodes, not a percent.
+- AI evals: none
+
+### Switch which project is on screen
+- WBS: 1.3.2
+- Label: feat
+- Scope: status
+- Covers: R7
+- Goal: several projects can be configured, and the screen shows one.
+- Scenarios:
+  - Should: choosing a second project replaces the graph of `async-pdf-processing`.
+  - Should not: both graphs be visible at once.
+- Acceptance criteria:
+  - [ ] A config list holds project id, name, root, and mode.
+  - [ ] The switcher replaces the current graph.
+- Tests: two project fixtures. After the switch, the first project's node is gone.
+- Model: [Component diagram](MODEL.md#component-diagram)
+- Size: S
+- After: 1.1.1
+- Files: `web/src/Switcher.tsx`
+- Agent does: add the switcher and the project config.
+- I check: one graph is mounted.
+- AI evals: none
+
+### Show model and tokens if recorded
+- WBS: 1.3.3
+- Label: feat
+- Scope: status
+- Covers: R5
+- Goal: the page shows which model wrote the lines, and it does not invent a token total.
+- Scenarios:
+  - Should: when the tracking database has model `grok-4.7` for a `conversationId` tied to the node, the node and the project show that name.
+  - Should: when the database has no token total, both say `not recorded`.
+  - Should not: a token number be computed from transcript length.
+- Acceptance criteria:
+  - [ ] Read `ai-code-tracking.db` read-only.
+  - [ ] Group rows by `conversationId` only when that id is tied to the node.
+  - [ ] Missing values are `not recorded`.
+- Tests: a fixture database with a model and no token column value. Assert `not recorded`.
+- Model: [Component diagram](MODEL.md#component-diagram)
+- Size: S
+- After: 1.1.2
+- Files: `reader/src/tokens.ts`
+- Agent does: read the database and attach model and tokens.
+- I check: no estimate from text length.
+- AI evals: none
+
+### Reload the graph every 5 seconds
+- WBS: 1.4.1
+- Label: feat
+- Scope: events
+- Covers: R1, R12
+- Goal: the page updates while agents work, without a button that changes them.
+- Scenarios:
+  - Should: the page requests `GET /graph` again 5 seconds after the last response, and a node that became in progress starts to pulse.
+  - Should not: a control on the page start an agent, retry a node, or edit a ticket.
+- Acceptance criteria:
+  - [ ] The server calls seed, git, watch, and tokens, then returns one graph.
+  - [ ] The page polls every 5 seconds.
+  - [ ] This ticket is looked at in the browser before 1.4.2 starts.
+- Tests: a clock advances 5 seconds and a second request is made. The response has no write URL.
+- Model: [Sequence diagram: Open one project](MODEL.md#sequence-diagram-open-one-project)
+- Size: S
+- After: 1.1.5, 1.2.1, 1.3.1
+- Files: `reader/src/server.ts`, `web/src/poll.ts`
+- Agent does: wire the reader modules and the 5 second reload.
+- I check: in the browser, an in-progress node pulses and a pending node is only in the drill-down.
+- AI evals: none
+
+### Log agent events without blocking
+- WBS: 1.4.2
+- Label: feat
+- Scope: events
+- Covers: R11, R15
+- Goal: Cursor can record start, file, and stop events, and a failed hook does not stop the agent.
+- Scenarios:
+  - Should: a `sessionStart` with ticket `1.9.1` appends one JSON line with `kind` `start`, and the script exits 0.
+  - Should: the next graph marks `1.9.1` in progress. A later `stop` line does not mark it `completed`.
+  - Should not: the script exit 2. A missing `hooks.json` stop the agent. The overview hide the `hooks off` label in that case.
+- Acceptance criteria:
+  - [ ] One script handles `sessionStart`, `subagentStart`, `afterFileEdit`, `afterShellExecution`, `postToolUseFailure`, `subagentStop`, `stop`, and `sessionEnd`.
+  - [ ] `failClosed` is false. The script uses `python3` on stdin.
+  - [ ] The line shape matches the draft: `at`, `source`, `kind`, `ticketId`, `sessionId`, `worktree`, `branch`, `detail`, `files`, `error`.
+  - [ ] Hook lines win over transcript growth when both exist.
+- Tests: stdin fixtures for start, file, and stop. Assert exit 0 and one JSON line. Assert a stop line does not set `completed`.
+- Model: [Sequence diagram: A hook line updates a node](MODEL.md#sequence-diagram-a-hook-line-updates-a-node)
+- Size: M
+- After: 1.4.1
+- Files: `hooks/overseer-event.sh`, `reader/src/events.ts`
+- Agent does: add the hook script and the log tail. Do not install it into `~/.cursor/hooks.json` until the browser check on 1.4.1 is done.
+- I check: the script never exits 2, and the browser check on 1.4.1 happened first.
+- AI evals: none
+
+### Guess work units without a plan
+- WBS: 1.5.1
+- Label: feat
+- Scope: inference
+- Covers: R13
+- Goal: with no ticket file, Overseer still groups agent work into stable nodes.
+- Scenarios:
+  - Should: the first session that touches a new set of files creates one node. A later session on that same worktree updates it.
+  - Should not: the reader open `.work/tickets.md`. The node key equal the session id. The node be merged onto `1.9.1`.
+- Acceptance criteria:
+  - [ ] Inference is a separate run, selected per project, never together with SDLC mode.
+  - [ ] The key is chosen on the first session and then reused.
+  - [ ] There are no plan edges.
+- Tests: two sessions, one worktree, no ticket file. Assert one node and no read of a ticket path.
+- Model: [Class diagram](MODEL.md#class-diagram)
+- Size: M
+- After: 1.4.1
+- Files: `reader/src/infer.ts`
+- Agent does: add the inference run beside SDLC mode, without merging nodes.
+- I check: the ticket files are not read in this mode.
+- AI evals: none

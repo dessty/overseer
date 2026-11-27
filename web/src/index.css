@@ -1,0 +1,64 @@
+body {
+  margin: 0;
+  background: #12151c;
+  color: #e7ebf2;
+  font: 14px/1.45 "Segoe UI", sans-serif;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  min-height: 100vh;
+}
+
+.main {
+  min-width: 0;
+  padding: 16px;
+}
+
+.canvas {
+  background: #12151c;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  height: 520px;
+  border: 1px solid #2c3340;
+  max-width: 100%;
+}
+
+.canvas::-webkit-scrollbar {
+  height: 12px;
+}
+
+.canvas::-webkit-scrollbar-thumb {
+  background: #3d4556;
+}
+
+.panel {
+  border-left: 1px solid #2c3340;
+  padding: 16px;
+}
+
+.octagon {
+  width: 140px;
+  height: 88px;
+  color: #161a22;
+  border: 0;
+  font-weight: 650;
+}
+
+.octagon[data-pulse='true'] {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.toolbar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
