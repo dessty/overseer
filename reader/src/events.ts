@@ -1,3 +1,4 @@
+import { markNodeEnded, markNodeRunning } from './timing.js'
 import type { GraphNode, HookEvent } from './types.js'
 
 const RAW = /"role"|"message"/
@@ -47,16 +48,20 @@ export function applyEvents(
       node.pulse = true
       node.quiet = false
       node.retried = false
+      markNodeRunning(node, event.at, Boolean(node.endedAt))
       if (detail !== 'not found') node.execution = detail
     } else if (event.kind === 'error') {
       node.state = 'failed'
       node.pulse = false
       node.quiet = false
+      markNodeEnded(node, event.at)
       node.execution = cleanDetail(event.error ?? event.detail)
     } else if (event.kind === 'complete') {
       node.pulse = false
+      markNodeEnded(node, event.at)
     } else if (event.kind === 'file' || event.kind === 'action') {
       if (node.state === 'pending') node.state = 'in-progress'
+      markNodeRunning(node, event.at)
       if (detail !== 'not found') node.execution = detail
     }
   }

@@ -6,6 +6,7 @@ import { buildGraph } from './build.js'
 import { parseEvents } from './events.js'
 import { readTokenRows } from './tokens.js'
 import { cursorPaths } from './cursor.js'
+import { readAgentNames } from './names.js'
 import { projectsOrLive } from './live.js'
 import { filterEventsForProject, inferenceRoots } from './scope.js'
 import type { ProjectConfig } from './types.js'
@@ -68,12 +69,14 @@ const app = createApp({
         ].filter(Boolean)
       }
     }
+    const paths = cursorPaths()
     const graph = buildGraph({
       project,
       ticketFiles,
       ticketsByRoot,
       events: scopedEvents,
-      tokenRows: readTokenRows(cursorPaths().trackingDb),
+      tokenRows: readTokenRows(paths.trackingDb),
+      agentNames: readAgentNames(paths.stateDb),
       hooksInstalled,
     })
     writeFileSync(join(home, 'graph.json'), JSON.stringify(graph))

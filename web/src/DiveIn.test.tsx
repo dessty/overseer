@@ -14,12 +14,14 @@ describe('dive in', () => {
     expect(panel).toHaveTextContent('web/2.6.2-keyboard-axe')
     expect(panel).toHaveTextContent('unmerged')
     expect(panel).toHaveTextContent('Build the page shell and wire the graph.')
+    expect(panel).toHaveTextContent('Time: 2m 14s')
     expect(screen.queryByRole('button', { name: /pause|start|retry|edit/i })).toBeNull()
   })
 
   it('says not found when the summary is empty', () => {
     render(<DiveIn node={makeNode({ key: '1.10.2', state: 'pending' })} />)
     expect(screen.getByText('Description: not found')).toBeInTheDocument()
+    expect(screen.getByText('Time: not found')).toBeInTheDocument()
     expect(screen.getByText('Files: not found')).toBeInTheDocument()
     expect(screen.getByText('Decisions: not found')).toBeInTheDocument()
     expect(screen.getByText('Open questions: not found')).toBeInTheDocument()

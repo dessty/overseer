@@ -22,6 +22,8 @@ export function makeNode(
     execution: 'not found',
     workDone: 'not found',
     retried: false,
+    startedAt: null,
+    endedAt: null,
     ...patch,
   }
   node.pulse = patch.pulse ?? patch.state === 'in-progress'
@@ -71,6 +73,8 @@ const work = makeNode({
   worktree: '/Users/dessty/.cursor/worktrees/async-pdf-processing/web',
   branch: 'web/2.6.2-keyboard-axe',
   unmerged: true,
+  startedAt: '2026-11-27T16:00:00.000Z',
+  endedAt: '2026-11-27T16:02:14.000Z',
 })
 
 const waiting = makeNode({ key: '1.10.2', state: 'pending', title: 'Write the README' })

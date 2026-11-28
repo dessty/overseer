@@ -25,6 +25,26 @@ describe('ticket list', () => {
     )
   })
 
+  it('shows elapsed time on a running ticket row', () => {
+    const running = makeGraph([
+      makeNode({
+        key: '1.1.2',
+        state: 'in-progress',
+        title: 'Build chat',
+        startedAt: '2026-11-27T16:00:00.000Z',
+        endedAt: null,
+      }),
+    ])
+    render(
+      <TicketList
+        graph={running}
+        hidePending={false}
+        now={Date.parse('2026-11-27T16:01:05.000Z')}
+      />,
+    )
+    expect(screen.getByRole('button', { name: /1.1.2/ })).toHaveTextContent('1m 05s')
+  })
+
   it('hides pending tickets when Hide pending is on', () => {
     render(<TicketList graph={graph} hidePending />)
     expect(screen.queryByRole('button', { name: /1.1.3/ })).toBeNull()
@@ -40,5 +60,30 @@ describe('ticket list', () => {
     expect(onOpen).toHaveBeenCalledWith(
       expect.objectContaining({ key: '1.1.2', state: 'in-progress' }),
     )
+  })
+
+  it('labels an agent by purpose and hides failed agents by default', () => {
+    const agents = makeGraph([
+      makeNode({
+        key: 'agent:03741823-f053-4737-ae1d-69bbfe52fe5f',
+        state: 'in-progress',
+        title: 'On 1.1.1: Set up monorepo',
+        sessionId: '03741823-f053-4737-ae1d-69bbfe52fe5f',
+        pulse: true,
+      }),
+      makeNode({
+        key: 'agent:deadbeef-0000-4000-8000-000000000001',
+        state: 'failed',
+        title: 'Old shell',
+        sessionId: 'deadbeef-0000-4000-8000-000000000001',
+        pulse: false,
+        endedAt: '2026-11-27T16:00:00.000Z',
+      }),
+    ])
+    render(<TicketList graph={agents} hidePending={false} />)
+    expect(screen.getByRole('button', { name: /Agent 03741823/ })).toHaveTextContent(
+      'On 1.1.1: Set up monorepo',
+    )
+    expect(screen.queryByRole('button', { name: /Agent deadbeef/ })).toBeNull()
   })
 })

@@ -270,7 +270,7 @@ describe('graph', () => {
   })
 
   it('drops a lane whose nodes are all hidden', () => {
-    render(<Graph graph={scenarios.agents} />)
+    render(<Graph graph={scenarios.agents} hidePending />)
     expect(screen.getAllByRole('group', { name: /^Agent / })).toHaveLength(3)
     expect(screen.queryByRole('group', { name: 'Not tied to an agent' })).toBeNull()
   })

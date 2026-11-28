@@ -182,6 +182,13 @@ select {
   min-height: 0;
 }
 
+.ticket-list .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
 .ticket-rows {
   list-style: none;
   margin: 0;
@@ -228,6 +235,20 @@ select {
 .ticket-title {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticket-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
+}
+
+.ticket-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 12px;
   white-space: nowrap;
 }
 

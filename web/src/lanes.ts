@@ -11,12 +11,15 @@ export type Lane = {
 
 const NO_AGENT = 'none'
 
-// The reader stores no agent or chat name, so the label is built from the session id.
 export function agentLabel(sessionId: string | null) {
   return sessionId ? `Agent ${sessionId.slice(0, 8)}` : 'Not tied to an agent'
 }
 
 function laneDetail(nodes: GraphNode[]) {
+  const purpose = nodes.find(
+    (node) => node.key.startsWith('agent:') && node.title && !node.title.startsWith('Agent '),
+  )
+  if (purpose) return purpose.title
   const bound = nodes.find((node) => node.worktree || node.branch)
   if (!bound) return ''
   const folder = bound.worktree?.split('/').filter(Boolean).pop()

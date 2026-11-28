@@ -6,7 +6,7 @@ import { DiveIn } from './DiveIn'
 import { Graph as GraphView } from './Graph'
 import { checkReaderHealth, HEALTH_MS, type ReaderHealth } from './health'
 import { pollEvery, READER } from './poll'
-import { useRoute } from './route'
+import { useAppQuery, useRoute } from './route'
 import { scenarios } from './mocks/scenarios'
 import { Sidebar } from './Sidebar'
 import { TicketList } from './TicketList'
@@ -17,17 +17,21 @@ export function Page({
   projects,
   current,
   onProject,
+  view = 'graph',
+  onView,
   readerHealth = 'checking',
 }: {
   graph: Graph
   projects: ProjectConfig[]
   current: string
   onProject: (projectId: string) => void
+  view?: ActivityView
+  onView?: (view: ActivityView) => void
   readerHealth?: ReaderHealth
 }) {
-  const [hidePending, setHidePending] = useState(true)
+  const [hidePending, setHidePending] = useState(false)
   const [open, setOpen] = useState<GraphNode | null>(null)
-  const [view, setView] = useState<ActivityView>('graph')
+  const setView = onView ?? (() => {})
   return (
     <div className="ide">
       <TitleBar title={graph.projectName} route="graph" reader={readerHealth} />
@@ -78,10 +82,12 @@ export function App({
   reader?: string
 }) {
   const previewGraph = preview ? scenarios[preview] : undefined
+  const [query, setQuery] = useAppQuery()
   const [projects, setProjects] = useState<ProjectConfig[]>([])
-  const [current, setCurrent] = useState('')
+  const [current, setCurrent] = useState(query.project ?? '')
   const [graph, setGraph] = useState<Graph | null>(previewGraph ?? null)
   const [readerHealth, setReaderHealth] = useState<ReaderHealth>('checking')
+  const view = query.view
 
   useEffect(() => {
     let stop = false
@@ -106,7 +112,13 @@ export function App({
       .then((body: { projects: ProjectConfig[]; current: string | null }) => {
         if (stop) return
         setProjects(body.projects)
-        setCurrent(body.current ?? body.projects[0]?.id ?? '')
+        const fromUrl = query.project
+        const pick =
+          fromUrl && body.projects.some((project) => project.id === fromUrl)
+            ? fromUrl
+            : (body.current ?? body.projects[0]?.id ?? '')
+        setCurrent(pick)
+        if (pick && pick !== fromUrl) setQuery({ project: pick })
       })
       .catch(() => {
         if (!stop) setProjects([])
@@ -114,6 +126,8 @@ export function App({
     return () => {
       stop = true
     }
+    // Only resolve project once projects load; URL is the source of truth after that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewGraph, reader])
 
   useEffect(() => {
@@ -135,6 +149,15 @@ export function App({
     }
   }, [previewGraph, current, reader])
 
+  const onProject = (projectId: string) => {
+    setCurrent(projectId)
+    setQuery({ project: projectId })
+  }
+
+  const onView = (next: ActivityView) => {
+    setQuery({ view: next })
+  }
+
   if (previewGraph) {
     const project: ProjectConfig = {
       id: previewGraph.projectId || 'preview',
@@ -148,6 +171,8 @@ export function App({
         projects={[project]}
         current={project.id}
         onProject={() => {}}
+        view={view}
+        onView={onView}
         readerHealth={readerHealth}
       />
     )
@@ -158,7 +183,9 @@ export function App({
       graph={graph ?? emptyGraph()}
       projects={projects}
       current={current}
-      onProject={setCurrent}
+      onProject={onProject}
+      view={view}
+      onView={onView}
       readerHealth={readerHealth}
     />
   )

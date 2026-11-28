@@ -95,6 +95,8 @@ describe.skipIf(skip)('cursor integration: tracking database models', () => {
       execution: 'not found',
       workDone: 'not found',
       retried: false,
+      startedAt: null,
+      endedAt: null,
     }
     const [tied] = attachTokens([node], rows)
     expect(tied.model).toBe(sample.model)

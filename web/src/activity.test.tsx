@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { Page } from './App'
+import type { ActivityView } from './Chrome'
 import { makeGraph, makeNode } from './mocks/scenarios'
 
 const graph = makeGraph([
@@ -16,17 +18,24 @@ const project = {
   mode: 'inference' as const,
 }
 
+function Harness({ start = 'graph' as ActivityView }) {
+  const [view, setView] = useState<ActivityView>(start)
+  return (
+    <Page
+      graph={graph}
+      projects={[project]}
+      current={project.id}
+      onProject={() => {}}
+      view={view}
+      onView={setView}
+    />
+  )
+}
+
 describe('activity views', () => {
   it('switches from the graph to a ticket list from the activity bar', async () => {
     const user = userEvent.setup()
-    render(
-      <Page
-        graph={graph}
-        projects={[project]}
-        current={project.id}
-        onProject={() => {}}
-      />,
-    )
+    render(<Harness />)
     expect(screen.getByRole('region', { name: 'Graph' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'List view' }))
     expect(screen.getByRole('list', { name: 'Tickets' })).toBeInTheDocument()

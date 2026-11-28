@@ -36,6 +36,10 @@ export type GraphNode = {
   execution: string
   workDone: string
   retried: boolean
+  /** ISO time of the first hook activity for this run. */
+  startedAt: string | null
+  /** ISO time when the run completed or failed. Null while still running. */
+  endedAt: string | null
   /** Present only so tests can prove the page never renders it. */
   rawLog?: string
 }

@@ -62,6 +62,8 @@ function blankInferenceNode(
     execution: 'not found',
     workDone: 'not found',
     retried: false,
+    startedAt: null,
+    endedAt: null,
   }
 }
 

@@ -8,6 +8,8 @@ import {
   type InferenceSession,
 } from './infer.js'
 import { seedTicketFiles } from './seed.js'
+import { applyAgentPurpose } from './purpose.js'
+import { markNodeEnded, markNodeRunning } from './timing.js'
 import { attachTokens, type TokenRow } from './tokens.js'
 import { applyWatch, type TranscriptSnap } from './watch.js'
 import {
@@ -29,6 +31,7 @@ export type BuildInput = {
   eventsText?: string
   ticketsByRoot?: Record<string, string[]>
   tokenRows?: TokenRow[]
+  agentNames?: Map<string, string>
   sessions?: InferenceSession[]
   now?: number
   hooksInstalled?: boolean
@@ -56,11 +59,13 @@ function applyFileProgress(nodes: GraphNode[], events: HookEvent[]) {
         node.state = 'failed'
         node.pulse = false
         node.quiet = false
+        markNodeEnded(node, event.at)
         continue
       }
       node.state = 'in-progress'
       node.pulse = true
       node.quiet = false
+      markNodeRunning(node, event.at)
       if (event.detail) node.execution = event.detail
     }
   }
@@ -85,6 +90,7 @@ function bindWorktreeTickets(nodes: GraphNode[], events: HookEvent[]) {
       node.state = 'failed'
       node.pulse = false
       node.quiet = false
+      markNodeEnded(node, event.at)
       if (event.error || event.detail) {
         node.execution = event.error ?? event.detail
       }
@@ -92,11 +98,13 @@ function bindWorktreeTickets(nodes: GraphNode[], events: HookEvent[]) {
     }
     if (event.kind === 'complete') {
       node.pulse = false
+      markNodeEnded(node, event.at)
       continue
     }
     node.state = 'in-progress'
     node.pulse = true
     node.quiet = false
+    markNodeRunning(node, event.at)
     if (event.detail) node.execution = event.detail
   }
   return next
@@ -126,6 +134,8 @@ function blankNode(
     execution: 'not found',
     workDone: 'not found',
     retried: false,
+    startedAt: null,
+    endedAt: null,
   }
 }
 
@@ -211,10 +221,13 @@ export function buildGraph(input: BuildInput): Graph {
         return !event.worktree || !covered.has(event.worktree)
       })
       const applied = applyEvents(extra, loose)
-      graph.nodes = attachTokens(
-        [...ticketNodes, ...applied.nodes],
-        input.tokenRows ?? [],
-      ).map(describe)
+      graph.nodes = applyAgentPurpose(
+        attachTokens(
+          [...ticketNodes, ...applied.nodes],
+          input.tokenRows ?? [],
+        ).map(describe),
+        input.agentNames ?? new Map(),
+      )
       graph.unassigned = applied.unassigned
       const live = new Map(graph.nodes.map((node) => [node.key, node]))
       graph.edges = seeded.edges.map((edge) => ({
@@ -227,7 +240,10 @@ export function buildGraph(input: BuildInput): Graph {
     }
     const seeded = inferSessions(sessions)
     const applied = applyEvents(seeded, events)
-    graph.nodes = attachTokens(applied.nodes, input.tokenRows ?? []).map(describe)
+    graph.nodes = applyAgentPurpose(
+      attachTokens(applied.nodes, input.tokenRows ?? []).map(describe),
+      input.agentNames ?? new Map(),
+    )
     graph.unassigned = applied.unassigned
     graph.edges = []
     return finish(graph)

@@ -110,7 +110,7 @@ export function GraphToolbar({
 
 export function Graph({
   graph,
-  hidePending = true,
+  hidePending = false,
   onTogglePending,
   onOpen,
   selectedKey,
