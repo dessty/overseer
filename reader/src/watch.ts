@@ -1,3 +1,4 @@
+import { QUIET_MS } from './quiet.js'
 import type { GraphNode } from './types.js'
 
 export type TranscriptSnap = {
@@ -9,8 +10,6 @@ export type TranscriptSnap = {
   worktreeNames: string[]
   ended: 'running' | 'crash' | 'timeout' | 'kill' | 'ok'
 }
-
-const QUIET_MS = 2 * 60 * 1000
 
 function matches(node: GraphNode, name: string) {
   if (!node.worktree) return false

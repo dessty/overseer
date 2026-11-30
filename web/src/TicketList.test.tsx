@@ -86,4 +86,25 @@ describe('ticket list', () => {
     )
     expect(screen.queryByRole('button', { name: /Agent deadbeef/ })).toBeNull()
   })
+
+  it('shows the agent id on a ticket row and in the hover title', () => {
+    const graph = makeGraph([
+      makeNode({
+        key: '1.1.2',
+        state: 'in-progress',
+        title: 'Build chat composer and transcript',
+        sessionId: '03741823-f053-4737-ae1d-69bbfe52fe5f',
+        quiet: true,
+        pulse: false,
+      }),
+    ])
+    render(<TicketList graph={graph} hidePending={false} />)
+    const row = screen.getByRole('button', { name: /1.1.2/ })
+    expect(row).toHaveTextContent('Agent 03741823')
+    expect(row).toHaveTextContent('Quiet')
+    expect(row).toHaveAttribute(
+      'title',
+      expect.stringContaining('03741823-f053-4737-ae1d-69bbfe52fe5f'),
+    )
+  })
 })

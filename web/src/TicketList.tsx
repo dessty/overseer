@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Graph, GraphNode } from '@reader/types'
-import { isIdleAgent, rowKey } from './agents'
+import { agentShortId, isIdleAgent, rowHoverTitle, rowKey } from './agents'
 import { elapsedLabel } from './elapsed'
 import { useNow } from './useNow'
 import { STATE_COLOR } from './view'
@@ -14,6 +14,11 @@ const STATE_LABEL = {
 } as const
 
 export { isIdleAgent, rowKey } from './agents'
+
+function stateLabel(node: GraphNode) {
+  if (node.quiet && node.state === 'in-progress') return 'Quiet'
+  return STATE_LABEL[node.state]
+}
 
 export function TicketList({
   graph,
@@ -68,29 +73,40 @@ export function TicketList({
           {rows.map((node) => {
             const time = elapsedLabel(node.startedAt, node.endedAt, now)
             const key = rowKey(node)
+            const agent = agentShortId(node.sessionId)
+            const showAgentChip = Boolean(agent) && !isAgentRow(node)
             return (
               <li key={node.key}>
                 <button
                   type="button"
                   className="ticket-row"
-                  data-state={node.state}
+                  data-state={node.quiet && node.state === 'in-progress' ? 'quiet' : node.state}
                   data-pulse={node.pulse ? 'true' : 'false'}
                   aria-pressed={selectedKey === node.key}
-                  aria-label={`${key} ${node.title}`}
+                  aria-label={`${key} ${node.title}${agent ? ` ${agent}` : ''}`}
+                  title={rowHoverTitle(node)}
                   onClick={() => onOpen?.(node)}
                 >
                   <span
                     className="ticket-dot"
-                    style={{ background: STATE_COLOR[node.state] }}
+                    style={{
+                      background:
+                        node.quiet && node.state === 'in-progress'
+                          ? '#8b909a'
+                          : STATE_COLOR[node.state],
+                    }}
                     aria-hidden="true"
                   />
                   <span className="ticket-key">{key}</span>
-                  <span className="ticket-title">{node.title}</span>
+                  <span className="ticket-title">
+                    <span className="ticket-title-text">{node.title}</span>
+                    {showAgentChip && <span className="ticket-agent">{agent}</span>}
+                  </span>
                   <span className="ticket-meta">
                     {time !== 'not found' && (
                       <span className="ticket-time">{time}</span>
                     )}
-                    <span className="ticket-state">{STATE_LABEL[node.state]}</span>
+                    <span className="ticket-state">{stateLabel(node)}</span>
                   </span>
                 </button>
               </li>
@@ -100,4 +116,8 @@ export function TicketList({
       )}
     </section>
   )
+}
+
+function isAgentRow(node: GraphNode) {
+  return node.key.startsWith('agent:')
 }

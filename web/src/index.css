@@ -233,9 +233,28 @@ select {
 }
 
 .ticket-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ticket-title-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ticket-agent {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ticket-row[data-state='quiet'] .ticket-state {
+  color: var(--muted);
 }
 
 .ticket-meta {

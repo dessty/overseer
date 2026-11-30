@@ -1,6 +1,10 @@
 # Overseer
 
-Overseer is a local page for watching Cursor agents. It draws one node per planned task. You can see which task is in progress, which are done, and which are still waiting. It does not show the chat transcript.
+Overseer is a visual harness for monitoring running AI agents.
+
+As engineers run more parallel and multi-agent workflows, keeping up with what each agent is doing in the IDE gets hard. That adds real cognitive load. Overseer shows the agents running in your IDE (for example Cursor) and the state each one is in.
+
+The goal is simple: open any agent or task, see what it is working on, and follow each ticket from agent work through to the commit. You can understand the overall implementation the agents are building, without reading every chat transcript.
 
 ## Preview
 

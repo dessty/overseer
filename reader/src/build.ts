@@ -9,6 +9,7 @@ import {
 } from './infer.js'
 import { seedTicketFiles } from './seed.js'
 import { applyAgentPurpose } from './purpose.js'
+import { applyQuiet } from './quiet.js'
 import { markNodeEnded, markNodeRunning } from './timing.js'
 import { attachTokens, type TokenRow } from './tokens.js'
 import { applyWatch, type TranscriptSnap } from './watch.js'
@@ -221,12 +222,17 @@ export function buildGraph(input: BuildInput): Graph {
         return !event.worktree || !covered.has(event.worktree)
       })
       const applied = applyEvents(extra, loose)
-      graph.nodes = applyAgentPurpose(
-        attachTokens(
-          [...ticketNodes, ...applied.nodes],
-          input.tokenRows ?? [],
-        ).map(describe),
-        input.agentNames ?? new Map(),
+      const clock = input.now ?? Date.now()
+      graph.nodes = applyQuiet(
+        applyAgentPurpose(
+          attachTokens(
+            [...ticketNodes, ...applied.nodes],
+            input.tokenRows ?? [],
+          ).map(describe),
+          input.agentNames ?? new Map(),
+        ),
+        events,
+        clock,
       )
       graph.unassigned = applied.unassigned
       const live = new Map(graph.nodes.map((node) => [node.key, node]))
@@ -240,9 +246,14 @@ export function buildGraph(input: BuildInput): Graph {
     }
     const seeded = inferSessions(sessions)
     const applied = applyEvents(seeded, events)
-    graph.nodes = applyAgentPurpose(
-      attachTokens(applied.nodes, input.tokenRows ?? []).map(describe),
-      input.agentNames ?? new Map(),
+    const clock = input.now ?? Date.now()
+    graph.nodes = applyQuiet(
+      applyAgentPurpose(
+        attachTokens(applied.nodes, input.tokenRows ?? []).map(describe),
+        input.agentNames ?? new Map(),
+      ),
+      events,
+      clock,
     )
     graph.unassigned = applied.unassigned
     graph.edges = []
